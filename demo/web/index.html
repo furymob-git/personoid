@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>personoid — console</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <aside class="rail">
+        <div class="brand">
+          <div class="brand-mark">p</div>
+          <div>
+            <div class="brand-name">personoid</div>
+            <div class="brand-sub">test console</div>
+          </div>
+        </div>
+        <div class="rail-section">
+          <div class="rail-label">Humans</div>
+          <div id="human-list" class="human-list"></div>
+        </div>
+        <div class="rail-section">
+          <div class="rail-label">You are</div>
+          <div id="peer-list" class="peer-list"></div>
+        </div>
+        <div class="rail-foot" id="provider-info"></div>
+      </aside>
+
+      <main class="main">
+        <header class="chat-header" id="chat-header"></header>
+        <div class="messages-wrap">
+          <div id="messages" class="messages"></div>
+          <div id="typing" class="typing hidden">
+            <span class="typing-dots"><i></i><i></i><i></i></span>
+            <span class="typing-name"></span>
+          </div>
+        </div>
+        <div id="composer-error" class="composer-error hidden"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <textarea
+            id="composer-input"
+            rows="1"
+            maxlength="8000"
+            placeholder="Write a message…"
+          ></textarea>
+          <button id="send-btn" type="submit" class="send-btn" title="Envoyer">➤</button>
+        </form>
+        <footer class="timebar">
+          <div class="time-display">
+            <span id="clock-dot" class="live-dot"></span>
+            <span id="clock-time">--:--</span>
+            <span id="clock-date" class="dim"></span>
+          </div>
+          <div class="time-controls">
+            <button id="btn-pause" class="tbtn" title="Pause / reprise">⏸</button>
+            <select id="scale-select" class="tselect" title="Vitesse du temps">
+              <option value="1">×1</option>
+              <option value="60">×60</option>
+              <option value="3600">×3600</option>
+            </select>
+            <button id="btn-advance-hour" class="tbtn">+1 h</button>
+            <button id="btn-advance-day" class="tbtn">+1 j</button>
+          </div>
+        </footer>
+      </main>
+
+      <aside class="inspector">
+        <div id="now-panel" class="now-panel"></div>
+        <nav class="tabs" id="tabs">
+          <button data-tab="profile" class="tab active">Profile</button>
+          <button data-tab="memory" class="tab">Memory</button>
+          <button data-tab="usage" class="tab">Usage</button>
+        </nav>
+        <div id="inspector-body" class="inspector-body"></div>
+      </aside>
+    </div>
+    <div id="toasts" class="toasts"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

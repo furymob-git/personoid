@@ -1,0 +1,32 @@
+[package]
+name = "personoid-serve"
+description = "HTTP and WebSocket server, OpenAI-compatible facade and embedded web console"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+axum = { workspace = true }
+futures-util = { workspace = true }
+mime_guess = { workspace = true }
+personoid = { workspace = true }
+personoid-core = { workspace = true }
+personoid-life = { workspace = true }
+personoid-memory = { workspace = true }
+personoid-mind = { workspace = true }
+rust-embed = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true
