@@ -1,0 +1,19 @@
+[package]
+name = "personoid-mind"
+description = "Prompt assembly under a token budget, reply pacing and the Llm trait"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+personoid-core = { workspace = true }
+personoid-life = { workspace = true }
+personoid-memory = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

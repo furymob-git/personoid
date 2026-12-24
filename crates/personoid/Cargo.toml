@@ -1,0 +1,27 @@
+[package]
+name = "personoid"
+description = "Runtime for artificial humans: identity, persistent memory, continuous life and conversation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+personoid-core = { workspace = true }
+personoid-life = { workspace = true }
+personoid-llm = { workspace = true }
+personoid-memory = { workspace = true }
+personoid-mind = { workspace = true }
+personoid-store = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

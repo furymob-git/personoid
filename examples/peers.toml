@@ -1,0 +1,10 @@
+# People the humans can talk to. In the console, pick one as "you" to test how
+# a human's relationship memory differs between people.
+
+[[peer]]
+id = "alex"
+name = "Alex"
+
+[[peer]]
+id = "sam"
+name = "Sam"
