@@ -1,0 +1,30 @@
+[package]
+name = "pn-cli"
+description = "The personoid command line interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "personoid"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+personoid = { workspace = true }
+personoid-core = { workspace = true }
+personoid-llm = { workspace = true }
+personoid-memory = { workspace = true }
+personoid-mind = { workspace = true }
+personoid-serve = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[lints]
+workspace = true
