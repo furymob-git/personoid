@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 pub struct AppConfig {
     pub llm: LlmConfig,
     pub runtime: RuntimeSettings,
+    pub voice: VoiceSettings,
 }
 
 /// Model tiers.
@@ -46,6 +47,49 @@ pub struct ProviderConfig {
     /// setups. Prefer `api_key_env` whenever the key is real.
     #[serde(default)]
     pub api_key: Option<String>,
+}
+
+/// Speech-to-text and text-to-speech providers for the voice pipeline.
+/// Missing sections mean deterministic mocks, like the chat tier.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VoiceSettings {
+    pub stt: Option<VoiceProviderConfig>,
+    pub tts: Option<VoiceProviderConfig>,
+}
+
+/// One speech provider entry. `language` is only used by STT, `voice` only
+/// by TTS.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VoiceProviderConfig {
+    /// `openai-compat` (whisper.cpp server, faster-whisper, OpenAI, ... for
+    /// STT; piper HTTP, Kokoro, OpenAI, ... for TTS) or `mock`.
+    pub provider: String,
+    /// Base URL including the API version, e.g. `http://127.0.0.1:8081/v1`.
+    #[serde(default)]
+    pub base_url: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub api_key_env: Option<String>,
+    #[serde(default)]
+    pub api_key: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub voice: Option<String>,
+}
+
+impl VoiceProviderConfig {
+    pub fn resolved_api_key(&self) -> Option<String> {
+        self.api_key.clone().or_else(|| {
+            self.api_key_env
+                .as_deref()
+                .and_then(|name| std::env::var(name).ok())
+                .filter(|value| !value.trim().is_empty())
+        })
+    }
 }
 
 /// Runtime budgets.
@@ -99,6 +143,23 @@ impl AppConfig {
 # OpenAI-compatible /embeddings endpoint works (Ollama, llama-server, ...).
 # "mock" uses a deterministic hashed bag-of-words, useful to test the pipeline
 # offline. Remove this section to stay purely lexical.
+#
+# Voice: speech-to-text and text-to-speech, both optional. Without them the
+# voice pipeline uses deterministic mocks. Any OpenAI-compatible audio
+# endpoint works (/audio/transcriptions and /audio/speech).
+#
+# [voice.stt]
+# provider = "openai-compat"
+# base_url = "http://127.0.0.1:8081/v1"
+# model = "whisper-large-v3-turbo"
+# language = "en"
+# api_key_env = "PERSONOID_STT_API_KEY"
+#
+# [voice.tts]
+# provider = "openai-compat"
+# base_url = "http://127.0.0.1:8082/v1"
+# model = "kokoro"
+# api_key_env = "PERSONOID_TTS_API_KEY"
 
 [llm.chat]
 provider = "mock"

@@ -9,11 +9,12 @@ use personoid_serve::state::AppState;
 use tower::ServiceExt;
 
 fn test_workspace() -> Workspace {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!("personoid-serve-test-{nanos}"));
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let root =
+        std::env::temp_dir().join(format!("personoid-serve-test-{}-{id}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
     let workspace = Workspace::new(root);
     workspace.init(1_766_500_000_000).unwrap();
     workspace
@@ -109,6 +110,67 @@ async fn openai_facade_lists_humans_and_answers() {
     let reply = json["choices"][0]["message"]["content"].as_str().unwrap();
     assert!(!reply.is_empty());
     assert!(json["usage"]["total_tokens"].as_u64().unwrap() > 0);
+    let _ = std::fs::remove_dir_all(workspace.root());
+}
+
+#[tokio::test]
+async fn voice_endpoint_transcribes_replies_and_returns_audio() {
+    let workspace = test_workspace();
+    let state = AppState::load(workspace.clone()).unwrap();
+    let app = personoid_serve::router(state);
+
+    let mut samples = personoid_voice::sine_tone(220.0, 16_000, 500, 0.25);
+    samples.extend(std::iter::repeat_n(0.0, 16_000 * 800 / 1000));
+    let wav = personoid_voice::encode_wav(&personoid_voice::Pcm::new(16_000, samples));
+    let request = Request::post("/api/humans/lea/conversation/alex/voice")
+        .header("content-type", "audio/wav")
+        .body(Body::from(wav))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let json = body_json(response).await;
+    assert_eq!(json["transcript"], "hello");
+    assert!(!json["reply"].as_str().unwrap().is_empty());
+    let audio = json["audio"].as_array().unwrap();
+    assert!(!audio.is_empty());
+    assert_eq!(audio[0]["mime"], "audio/wav");
+    assert!(audio[0]["wav_base64"].as_str().unwrap().len() > 100);
+    assert!(json["metrics"]["time_to_first_audio_ms"].as_f64().unwrap() >= 0.0);
+    assert_eq!(json["metrics"]["chunks"], audio.len());
+
+    let response = app
+        .clone()
+        .oneshot(
+            Request::get("/api/humans/lea/memory")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let memory = body_json(response).await;
+    assert_eq!(memory["stats"]["messages"], 2);
+    assert!(
+        memory["episodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|episode| episode["content"] == "Alex: hello")
+    );
+
+    // Silence must be rejected before any model call.
+    let silence =
+        personoid_voice::encode_wav(&personoid_voice::Pcm::new(16_000, vec![0.0; 16_000]));
+    let response = app
+        .oneshot(
+            Request::post("/api/humans/lea/conversation/alex/voice")
+                .header("content-type", "audio/wav")
+                .body(Body::from(silence))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
     let _ = std::fs::remove_dir_all(workspace.root());
 }
 

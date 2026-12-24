@@ -1,0 +1,24 @@
+[package]
+name = "personoid-voice"
+description = "Real-time voice pipeline: VAD, streaming STT/TTS traits, barge-in and latency measurement"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+personoid-core = { workspace = true }
+personoid-llm = { workspace = true }
+reqwest = { workspace = true, features = ["multipart"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

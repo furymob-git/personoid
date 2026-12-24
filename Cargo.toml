@@ -7,6 +7,8 @@ members = [
   "crates/personoid-life",
   "crates/personoid-mind",
   "crates/personoid-llm",
+  "crates/personoid-voice",
+  "crates/personoid-eval",
   "crates/personoid",
   "crates/personoid-serve",
   "crates/pn-cli",
@@ -27,12 +29,15 @@ personoid-memory = { path = "crates/personoid-memory" }
 personoid-life = { path = "crates/personoid-life" }
 personoid-mind = { path = "crates/personoid-mind" }
 personoid-llm = { path = "crates/personoid-llm" }
+personoid-voice = { path = "crates/personoid-voice" }
+personoid-eval = { path = "crates/personoid-eval" }
 personoid = { path = "crates/personoid" }
 personoid-serve = { path = "crates/personoid-serve" }
 
 anyhow = "1"
 async-trait = "0.1"
 axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }
 futures-util = "0.3"
 mime_guess = "2"

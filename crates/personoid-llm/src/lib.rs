@@ -22,7 +22,9 @@ pub mod embedding;
 pub mod mock;
 pub mod openai;
 
-pub use config::{AppConfig, LlmConfig, ProviderConfig, RuntimeSettings};
+pub use config::{
+    AppConfig, LlmConfig, ProviderConfig, RuntimeSettings, VoiceProviderConfig, VoiceSettings,
+};
 pub use embedding::OpenAiEmbedder;
 pub use mock::{MockEmbedder, MockLlm};
 pub use openai::OpenAiCompat;

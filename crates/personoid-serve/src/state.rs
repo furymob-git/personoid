@@ -7,6 +7,7 @@ use std::time::Instant;
 use personoid::{AppConfig, Human, HumanState, LlmRouter, PeerBook, RuntimeSettings, Workspace};
 use personoid_core::{Millis, Mood};
 use personoid_life::{Activity, Presence};
+use personoid_voice::VoicePipeline;
 use serde::Serialize;
 use tokio::sync::{Mutex as AsyncMutex, broadcast};
 
@@ -129,10 +130,12 @@ pub enum ServerEvent {
     },
 }
 
-/// One loaded human behind an async mutex.
+/// One loaded human behind an async mutex, with its voice pipeline bound to
+/// the identity's voice.
 pub struct HumanEntry {
     pub id: String,
     pub human: AsyncMutex<Human>,
+    pub voice: VoicePipeline,
 }
 
 pub struct Inner {
@@ -172,9 +175,14 @@ impl AppState {
             let human = workspace
                 .open_human(&id, now)
                 .map_err(|e| StateError::Config(format!("cannot open human '{id}': {e}")))?;
+            let voice =
+                VoicePipeline::from_config(&config, &human.identity.voice).map_err(|e| {
+                    StateError::Config(format!("cannot configure voice for '{id}': {e}"))
+                })?;
             humans.push(HumanEntry {
                 id,
                 human: AsyncMutex::new(human),
+                voice,
             });
         }
         let (events, _) = broadcast::channel(512);

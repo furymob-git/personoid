@@ -3,15 +3,19 @@
 use std::time::{Duration, Instant};
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use personoid::{
     ConsolidationSummary, EpisodeStrength, Human, HumanError, HumanState, Peer, Turn, UsageTotals,
 };
 use personoid_core::{Millis, Mood};
 use personoid_life::{Activity, LifeState, Presence};
 use personoid_memory::{Fact, MemoryStats, Relationship, RelationshipFact, StoredMessage};
+use personoid_voice::{INPUT_SAMPLE_RATE, VoiceError, VoiceTurnMetrics, decode_wav};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -110,6 +114,8 @@ pub struct Overview {
     pub chat_provider: String,
     pub utility_provider: Option<String>,
     pub embedding_provider: Option<String>,
+    pub stt_provider: String,
+    pub tts_provider: String,
 }
 
 /// `GET /api/overview`
@@ -136,6 +142,16 @@ pub async fn overview(State(state): State<AppState>) -> Json<Overview> {
             .embedding
             .as_ref()
             .map(|provider| provider.name().to_string()),
+        stt_provider: state
+            .humans()
+            .first()
+            .map(|entry| entry.voice.transcriber_name().to_string())
+            .unwrap_or_else(|| "mock".into()),
+        tts_provider: state
+            .humans()
+            .first()
+            .map(|entry| entry.voice.synthesizer_name().to_string())
+            .unwrap_or_else(|| "mock".into()),
     })
 }
 
@@ -336,6 +352,150 @@ pub async fn send_message(
         reason: "turn".into(),
     });
     Ok(Json(turn))
+}
+
+#[derive(Serialize)]
+pub struct VoiceAudioChunk {
+    pub text: String,
+    pub mime: String,
+    pub sample_rate: Option<u32>,
+    pub duration_ms: Option<u32>,
+    /// Base64-encoded WAV audio to play in the client.
+    pub wav_base64: String,
+}
+
+#[derive(Serialize)]
+pub struct VoiceResponse {
+    pub transcript: String,
+    pub reply: String,
+    pub metrics: VoiceTurnMetrics,
+    pub audio: Vec<VoiceAudioChunk>,
+}
+
+/// `POST /api/humans/{id}/conversation/{peer}/voice`
+///
+/// Accepts one endpointed utterance as a 16 kHz mono PCM16 WAV body, runs
+/// VAD verification, speech-to-text, a normal conversational turn and
+/// sentence-chunked text-to-speech. Returns the transcript, reply, timing
+/// metrics and WAV chunks (base64) for the human's voice.
+pub async fn voice_message(
+    State(state): State<AppState>,
+    Path((id, peer_id)): Path<(String, String)>,
+    body: Bytes,
+) -> Result<Json<VoiceResponse>, ApiError> {
+    let entry = state
+        .human(&id)
+        .ok_or_else(|| ApiError::not_found("unknown human"))?;
+    let peer = state.peers().resolve(&peer_id);
+    let pcm = decode_wav(&body)
+        .ok_or_else(|| ApiError::bad_request("expected a mono 16-bit PCM WAV upload"))?;
+    if pcm.sample_rate != INPUT_SAMPLE_RATE {
+        return Err(ApiError::bad_request(format!(
+            "expected a {INPUT_SAMPLE_RATE} Hz WAV, got {} Hz",
+            pcm.sample_rate
+        )));
+    }
+    if pcm.samples.len() > INPUT_SAMPLE_RATE as usize * 60 {
+        return Err(ApiError::bad_request("audio must be 60 seconds or shorter"));
+    }
+    let mut recorder = entry.voice.recorder();
+    let utterances = recorder.push_samples(&pcm.samples);
+    if utterances.is_empty() && !recorder.is_capturing() {
+        return Err(ApiError::bad_request("no speech detected in the audio"));
+    }
+
+    let now = state.now();
+    let mut human = entry.human.lock().await;
+    human.advance_to(now).map_err(ApiError::from_human)?;
+    state.emit(ServerEvent::Typing {
+        human: id.clone(),
+        peer: peer.id.clone(),
+        state: "start".into(),
+    });
+
+    let state_ref = &state;
+    let human_ref = &mut *human;
+    let peer_ref = &peer;
+    let result = entry
+        .voice
+        .respond(&pcm, |text| async move {
+            human_ref
+                .turn_with_embedder(
+                    state_ref.router().chat.as_ref(),
+                    state_ref.router().embedding.as_deref(),
+                    peer_ref,
+                    &text,
+                    now,
+                    state_ref.settings(),
+                )
+                .await
+                .map(|turn| turn.reply)
+                .map_err(|error| VoiceError::Provider(error.to_string()))
+        })
+        .await;
+
+    state.emit(ServerEvent::Typing {
+        human: id.clone(),
+        peer: peer.id.clone(),
+        state: "stop".into(),
+    });
+
+    let voice_turn = match result {
+        Ok(turn) => turn,
+        Err(error) => {
+            return Err(match error {
+                VoiceError::NoSpeech | VoiceError::EmptyTranscript => {
+                    ApiError::bad_request(error.to_string())
+                }
+                other => ApiError::internal(other.to_string()),
+            });
+        }
+    };
+
+    state.emit(ServerEvent::Message {
+        human: id.clone(),
+        peer: peer.id.clone(),
+        role: "user".into(),
+        text: voice_turn.transcript.text.clone(),
+        ts: now,
+        episode_id: None,
+    });
+    state.emit(ServerEvent::Message {
+        human: id.clone(),
+        peer: peer.id.clone(),
+        role: "assistant".into(),
+        text: voice_turn.reply.clone(),
+        ts: now,
+        episode_id: None,
+    });
+    state.emit(human_event_mood(&id, &human));
+    state.emit(human_event_life(&id, &human));
+    state.emit(ServerEvent::Memory {
+        human: id.clone(),
+        reason: "voice".into(),
+    });
+
+    let audio: Vec<VoiceAudioChunk> = voice_turn
+        .chunks
+        .into_iter()
+        .map(|chunk| {
+            let duration_ms = decode_wav(&chunk.data).map(|pcm| pcm.duration_ms());
+            VoiceAudioChunk {
+                text: chunk.text,
+                mime: chunk.mime,
+                sample_rate: chunk.sample_rate,
+                duration_ms,
+                wav_base64: BASE64.encode(&chunk.data),
+            }
+        })
+        .collect();
+
+    Ok(Json(VoiceResponse {
+        transcript: voice_turn.transcript.text,
+        reply: voice_turn.reply,
+        metrics: voice_turn.metrics,
+        audio,
+    }))
 }
 
 #[derive(Deserialize, Default)]

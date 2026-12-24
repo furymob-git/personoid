@@ -1,0 +1,23 @@
+[package]
+name = "personoid-eval"
+description = "Offline evaluation scenarios: 30-day memory dynamics and peer relationships"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+personoid = { workspace = true }
+personoid-core = { workspace = true }
+personoid-llm = { workspace = true }
+personoid-memory = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

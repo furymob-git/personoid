@@ -11,6 +11,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::routing::{get, post};
 use personoid::Workspace;
 use tower_http::cors::CorsLayer;
@@ -31,6 +32,10 @@ pub fn router(state: AppState) -> Router {
             "/api/humans/{id}/conversation/{peer}/messages",
             post(api::send_message),
         )
+        .route(
+            "/api/humans/{id}/conversation/{peer}/voice",
+            post(api::voice_message),
+        )
         .route("/api/humans/{id}/memory", get(api::memory))
         .route("/api/humans/{id}/usage", get(api::usage))
         .route("/api/humans/{id}/consolidate", post(api::consolidate))
@@ -39,6 +44,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/models", get(openai::models))
         .route("/v1/chat/completions", post(openai::chat_completions))
         .fallback(assets::static_handler)
+        .layer(DefaultBodyLimit::max(4 * 1024 * 1024))
         .layer(CorsLayer::permissive())
         .with_state(state)
 }
