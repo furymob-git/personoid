@@ -60,6 +60,13 @@ The console opens a WebSocket on `/api/events`. Server events:
 {"type":"memory","human":"lea","reason":"consolidated"}
 ```
 
+## Voice
+
+The console is text-first for now. The server also exposes an end-to-end voice
+turn (`POST /api/humans/{id}/conversation/{peer}/voice`, 16 kHz mono WAV in,
+transcript + reply + timings + WAV chunks out); see [`voice.md`](voice.md). A
+dedicated voice demo will live under `demo/voice/`.
+
 ## No build step
 
 The console is plain ES modules, HTML and CSS. No `node_modules`, no bundler,

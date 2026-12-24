@@ -35,6 +35,9 @@ same time. `personoid` contains no ML runtime.
                     └──────────────────┬──────────────────┘
                                        │ HTTP
                        llama-server · Ollama · cloud APIs
+
+   voice path: PCM frames → VAD/barge-in → STT → Human turn → chunked TTS
+               VAD is in-process (personoid-voice); STT/TTS are HTTP providers
 ```
 
 ## Crates
@@ -47,8 +50,10 @@ same time. `personoid` contains no ML runtime.
 | `personoid-life`   | Deterministic schedule, activities, energy, presence       |
 | `personoid-mind`   | Prompt assembly, reply pacing, `Llm` and `Embedder` traits |
 | `personoid-llm`    | OpenAI-compatible LLM + embeddings adapters, mock providers, config |
+| `personoid-voice`  | Streaming VAD/endpointing, barge-in, STT/TTS adapters, voice latency |
+| `personoid-eval`   | Offline 30-day memory and peer-relationship evaluation scenarios |
 | `personoid`        | Facade `Human`: turns, state, consolidation                |
-| `personoid-serve`  | HTTP + WebSocket API, OpenAI-compatible facade, web assets |
+| `personoid-serve`  | HTTP + WebSocket API, voice endpoint, OpenAI facade, web assets |
 | `pn-cli`           | `personoid` binary                                         |
 
 The core crates (`core`, `memory`, `life`, `mind`) have no I/O beyond the
@@ -72,9 +77,10 @@ These are design rules, checked by tests and benchmarks, not aspirations:
 | Resource | Rule |
 | -------- | ---- |
 | LLM calls | Only on a conversation turn and on nightly memory promotion. Life, mood, appraisal, decay, retrieval and pacing are deterministic. Embeddings are optional and never generative. |
+| Voice calls | STT and TTS happen only on a voice turn. VAD, endpointing, barge-in, sentence chunking and latency measurement are local and deterministic; mocks cover offline use. |
 | Tokens | Context is assembled under a hard budget (default 3 000 tokens). Stable identity block first, volatile memory and history last, so the server-side prompt cache hits. |
 | RAM | A human holds its profile, a few SQLite rows and its SQLite connection. State lives on disk; SQLite memory-maps pages. |
-| CPU | Life is O(1) per human per tick. Idle humans do no work. |
+| CPU | Life is O(1) per human per tick. Idle humans do no work; `personoid bench life` measures 1 000 humans at ~0.03% of one core on a 2 s ticker. |
 | GPU | None in this repository. One shared inference endpoint serves all humans (parallel slots + KV cache). |
 | Network | Zero egress by default. Providers are opt-in. No telemetry. |
 
@@ -82,7 +88,7 @@ These are design rules, checked by tests and benchmarks, not aspirations:
 
 ```
 personoid-data/
-├── config.toml                 # providers: chat, utility, embedding tiers
+├── config.toml                 # providers: chat, utility, embedding, voice (STT/TTS)
 ├── peers.toml                  # people the humans can talk to
 └── humans/
     └── lea/
@@ -100,6 +106,9 @@ A human is a folder. Copy it, back it up, ship it.
 - `GET /api/humans/{id}` — identity, mood, life state, usage summary.
 - `GET /api/humans/{id}/conversation/{peer}` — message history.
 - `POST /api/humans/{id}/conversation/{peer}/messages` — send a message.
+- `POST /api/humans/{id}/conversation/{peer}/voice` — 16 kHz mono WAV
+  utterance in, transcript + reply + timing + WAV chunks out. See
+  [`voice.md`](voice.md).
 - `GET /api/humans/{id}/memory` — episodes with live strength, facts, relations.
 - `GET /api/humans/{id}/usage` — token and call counters.
 - `POST /api/humans/{id}/consolidate` — run consolidation now.

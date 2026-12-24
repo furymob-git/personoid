@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 
 - Workspace layout, conventions, CI and ADRs.
@@ -30,3 +32,16 @@ All notable changes to this project are documented here. The format follows
   typing bursts, inspector, time machine and usage counters.
 - OpenAI-compatible facade (`/v1/models`, `/v1/chat/completions`).
 - Demo humans (Lea, Theo, Ines) and simulated peers.
+- Voice pipeline (`personoid-voice`): adaptive energy VAD and endpointing,
+  barge-in detection, OpenAI-compatible STT/TTS adapters with deterministic
+  mocks, per-human voice settings, sentence-chunked TTS and latency metrics.
+- Voice HTTP endpoint (`POST /api/humans/{id}/conversation/{peer}/voice`).
+- Evaluation harness (`personoid-eval`): 30-day memory dynamics and
+  peer-relationship scenarios.
+- Benchmarks: `personoid bench voice`, `personoid bench life`,
+  `personoid bench eval`.
+- Browser smoke test driven over the DevTools protocol with zero npm
+  dependencies (`scripts/browser-smoke.mjs`).
+- Release packaging workflow with archives and SHA256 checksums.
+- ADRs 0008 (file formats) and 0009 (voice pipeline).
+- Documentation for voice, evaluations and benchmarks.

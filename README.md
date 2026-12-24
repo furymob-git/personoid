@@ -19,8 +19,13 @@ beings:
 - **Inference is pluggable** — local (llama.cpp, Ollama, LM Studio) or online
   (any OpenAI-compatible endpoint). The runtime does no inference itself.
 - **Local-first** — all state lives in `humans/<id>/` as plain files and SQLite.
+- **Voice** — optional real-time pipeline: in-process VAD/endpointing and
+  barge-in, OpenAI-compatible streaming STT/TTS, per-human voice, latency
+  benchmark and a WAV HTTP endpoint.
 - **Test console** — a dependency-free web UI in `demo/web/`, served by the
-  single `personoid` binary.
+  single `personoid` binary, verified by a real-browser smoke test.
+- **Offline evals and benchmarks** — 30-day memory and peer-relationship
+  scenarios, memory/voice/life benchmarks.
 
 ## Status
 
@@ -60,14 +65,26 @@ personoid chat lea --as alex                  # talk in the terminal
 personoid mem lea                             # inspect memory
 personoid consolidate lea                     # run decay + consolidation now
 personoid advance lea 2                       # simulate 2 days forward
-personoid bench memory [--episodes 20000]     # local benchmark
-personoid serve [--port 4242]                 # API + web console
+personoid bench memory [--episodes 20000]     # memory insert/recall benchmark
+personoid bench voice [--stt-ms 250]          # voice turn latency benchmark
+personoid bench life [--humans 1000]          # idle life-engine cost
+personoid bench eval [--json]                 # 30-day memory + relationship evals
+personoid serve [--port 4242]                 # API + web console + voice endpoint
+```
+
+Browser smoke test (zero npm dependencies, uses a local Chromium browser):
+
+```sh
+cargo build -p pn-cli
+node scripts/browser-smoke.mjs
 ```
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Memory model](docs/memory.md)
+- [Voice](docs/voice.md)
+- [Evaluations and benchmarks](docs/evals.md)
 - [Research notes](docs/research.md)
 - [Test console](docs/console.md) and [`demo/`](demo/README.md)
 - [Scope](docs/ethics.md)

@@ -19,3 +19,6 @@ cargo run -p pn-cli -- init
 cargo run -p pn-cli -- serve
 # open http://127.0.0.1:4242
 ```
+
+The console is exercised end to end in a real browser by
+`scripts/browser-smoke.mjs` (see [`docs/evals.md`](../docs/evals.md)).
