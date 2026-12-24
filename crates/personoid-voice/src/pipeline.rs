@@ -225,6 +225,7 @@ pub struct VoiceTurn {
 }
 
 /// End-to-end speech pipeline bound to one human's voice.
+#[derive(Clone)]
 pub struct VoicePipeline {
     transcriber: Arc<dyn Transcriber>,
     synthesizer: Arc<dyn Synthesizer>,

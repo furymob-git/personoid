@@ -123,6 +123,76 @@ pub fn decode_wav(wav: &[u8]) -> Option<Pcm> {
     Some(Pcm::new(sample_rate, pcm16_to_f32(data)))
 }
 
+/// Streaming linear-interpolation resampler. Cheap and dependency-free; good
+/// enough for 48 kHz/44.1 kHz microphones down to the 16 kHz voice pipeline.
+pub struct LinearResampler {
+    from_rate: u32,
+    to_rate: u32,
+    ratio: f64,
+    next_pos: f64,
+    previous: Option<f32>,
+}
+
+impl LinearResampler {
+    pub fn new(from_rate: u32, to_rate: u32) -> Self {
+        let from_rate = from_rate.max(1);
+        let to_rate = to_rate.max(1);
+        Self {
+            from_rate,
+            to_rate,
+            ratio: f64::from(from_rate) / f64::from(to_rate),
+            next_pos: 0.0,
+            previous: None,
+        }
+    }
+
+    /// Feed a chunk of input samples and append resampled output samples.
+    pub fn process(&mut self, input: &[f32], out: &mut Vec<f32>) {
+        if input.is_empty() {
+            return;
+        }
+        if self.from_rate == self.to_rate {
+            out.extend_from_slice(input);
+            return;
+        }
+        let n = input.len();
+        let last_index = (n - 1) as f64;
+        let mut pos = self.next_pos;
+        while pos <= last_index {
+            let sample = if pos < 0.0 {
+                let frac = (pos + 1.0).clamp(0.0, 1.0);
+                let a = self.previous.unwrap_or(input[0]);
+                a * (1.0 - frac) as f32 + input[0] * frac as f32
+            } else {
+                let index = pos.floor() as usize;
+                let frac = (pos - index as f64) as f32;
+                let a = input[index.min(n - 1)];
+                let b = if index + 1 < n { input[index + 1] } else { a };
+                a * (1.0 - frac) + b * frac
+            };
+            out.push(sample);
+            pos += self.ratio;
+        }
+        self.next_pos = pos - n as f64;
+        self.previous = input.last().copied();
+    }
+}
+
+/// Resample a whole buffer with linear interpolation.
+pub fn resample(pcm: &Pcm, target_rate: u32) -> Pcm {
+    if pcm.sample_rate == target_rate {
+        return pcm.clone();
+    }
+    let mut resampler = LinearResampler::new(pcm.sample_rate, target_rate);
+    let mut samples = Vec::with_capacity(
+        (pcm.samples.len() as u64 * u64::from(target_rate) / u64::from(pcm.sample_rate.max(1)))
+            as usize
+            + 2,
+    );
+    resampler.process(&pcm.samples, &mut samples);
+    Pcm::new(target_rate, samples)
+}
+
 /// Generate a sine tone in `f32` (useful for VAD and voice tests).
 pub fn sine_tone(freq_hz: f32, sample_rate: u32, duration_ms: u32, amplitude: f32) -> Vec<f32> {
     let count = (u64::from(sample_rate) * u64::from(duration_ms) / 1000) as usize;
@@ -167,5 +237,45 @@ mod tests {
         let back = pcm16_to_f32(&bytes);
         assert_eq!(back.len(), samples.len());
         assert!((back[1] - 0.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn resample_preserves_duration_and_tone() {
+        let source = Pcm::new(48_000, sine_tone(220.0, 48_000, 500, 0.5));
+        let down = resample(&source, 16_000);
+        assert_eq!(down.sample_rate, 16_000);
+        assert!((down.duration_ms() as i64 - 500).abs() <= 2);
+        // Count positive zero crossings to check the tone survived resampling.
+        let crossings = down
+            .samples
+            .windows(2)
+            .filter(|pair| pair[0] <= 0.0 && pair[1] > 0.0)
+            .count();
+        assert!((crossings as i64 - 110).abs() <= 2, "crossings={crossings}");
+
+        let up = Pcm::new(8_000, sine_tone(220.0, 8_000, 250, 0.5));
+        let upsampled = resample(&up, 16_000);
+        assert!((upsampled.duration_ms() as i64 - 250).abs() <= 2);
+        assert_eq!(upsampled.sample_rate, 16_000);
+    }
+
+    #[test]
+    fn streaming_resampler_chunk_boundaries_match_whole_buffer() {
+        let input = sine_tone(330.0, 44_100, 400, 0.4);
+        let mut whole = Vec::new();
+        LinearResampler::new(44_100, 16_000).process(&input, &mut whole);
+        let mut streamed = Vec::new();
+        let mut resampler = LinearResampler::new(44_100, 16_000);
+        for chunk in input.chunks(441) {
+            resampler.process(chunk, &mut streamed);
+        }
+        assert!((streamed.len() as i64 - whole.len() as i64).abs() <= 1);
+        let overlap = streamed.len().min(whole.len());
+        let max_diff = streamed[..overlap]
+            .iter()
+            .zip(whole[..overlap].iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(max_diff < 1e-5, "max_diff={max_diff}");
     }
 }

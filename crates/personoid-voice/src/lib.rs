@@ -27,12 +27,13 @@ pub mod audio;
 pub mod error;
 pub mod pipeline;
 pub mod stt;
+pub mod transport;
 pub mod tts;
 pub mod vad;
 
 pub use audio::{
-    INPUT_SAMPLE_RATE, Pcm, decode_wav, encode_wav, encode_wav_bytes, f32_to_pcm16, pcm16_to_f32,
-    sine_tone,
+    INPUT_SAMPLE_RATE, LinearResampler, Pcm, decode_wav, encode_wav, encode_wav_bytes,
+    f32_to_pcm16, pcm16_to_f32, resample, sine_tone,
 };
 pub use error::VoiceError;
 pub use pipeline::{
@@ -41,6 +42,9 @@ pub use pipeline::{
 };
 pub use stt::{
     MockTranscriber, OpenAiTranscriber, SttSettings, Transcriber, Transcript, build_transcriber,
+};
+pub use transport::{
+    AudioDevices, FRAME_MS, FRAME_SAMPLES, Microphone, Speaker, TransportError, list_devices,
 };
 pub use tts::{
     AudioChunk, MockSynthesizer, OpenAiSynthesizer, Synthesizer, TtsRequest, TtsSettings,

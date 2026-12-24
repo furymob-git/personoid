@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 async-trait = { workspace = true }
+cpal = { workspace = true }
 personoid-core = { workspace = true }
 personoid-llm = { workspace = true }
 reqwest = { workspace = true, features = ["multipart"] }

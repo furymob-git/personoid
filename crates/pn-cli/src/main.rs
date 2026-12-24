@@ -15,9 +15,12 @@ use personoid_life::{LifeState, state_at};
 use personoid_memory::{EpisodeKind, Memory, NewEpisode, RecallQuery};
 use personoid_serve::state::real_now;
 use personoid_voice::{
-    MockSynthesizer, MockTranscriber, SttSettings, Synthesizer, Transcriber, TtsSettings,
-    VoiceError, VoicePipeline, build_synthesizer, build_transcriber, default_vad_config, sine_tone,
+    INPUT_SAMPLE_RATE, MockSynthesizer, MockTranscriber, SttSettings, Synthesizer, Transcriber,
+    TtsSettings, VoiceError, VoicePipeline, build_synthesizer, build_transcriber, decode_wav,
+    default_vad_config, resample, sine_tone,
 };
+
+mod voice;
 
 #[derive(Parser)]
 #[command(
@@ -82,6 +85,29 @@ enum Command {
         #[arg(long, default_value_t = 4242)]
         port: u16,
     },
+    /// Talk to a human with the microphone and speakers in real time
+    Voice {
+        /// Human id (optional with --list-devices)
+        human: Option<String>,
+        /// Peer identity you are speaking as
+        #[arg(long = "as", default_value = "alex")]
+        peer: String,
+        /// List audio input/output devices and exit
+        #[arg(long)]
+        list_devices: bool,
+        /// Open the audio devices, capture one second from the microphone and exit
+        #[arg(long)]
+        probe: bool,
+        /// Input device (1-based index or name substring)
+        #[arg(long)]
+        input_device: Option<String>,
+        /// Output device (1-based index or name substring)
+        #[arg(long)]
+        output_device: Option<String>,
+        /// Stop after N completed turns
+        #[arg(long)]
+        max_turns: Option<usize>,
+    },
     /// Benchmarks
     Bench {
         #[command(subcommand)]
@@ -108,6 +134,9 @@ enum BenchCommand {
         /// Simulated TTS latency for the mock provider, in milliseconds
         #[arg(long, default_value_t = 0)]
         tts_ms: u64,
+        /// Spoken WAV input (16 kHz mono; resampled if needed) instead of a synthetic tone
+        #[arg(long)]
+        audio: Option<PathBuf>,
         #[arg(long, default_value = "lea")]
         human: String,
         #[arg(long, default_value = "alex")]
@@ -147,15 +176,50 @@ async fn main() -> Result<()> {
         Command::Consolidate { human } => cmd_consolidate(&workspace, &human, now).await,
         Command::Advance { human, days } => cmd_advance(&workspace, &human, days).await,
         Command::Serve { host, port } => cmd_serve(&workspace, &host, port).await,
+        Command::Voice {
+            human,
+            peer,
+            list_devices,
+            probe,
+            input_device,
+            output_device,
+            max_turns,
+        } => {
+            voice::cmd_voice(
+                &workspace,
+                voice::VoiceArgs {
+                    human: human.as_deref(),
+                    peer: &peer,
+                    list_devices,
+                    probe,
+                    input_device: input_device.as_deref(),
+                    output_device: output_device.as_deref(),
+                    max_turns,
+                },
+            )
+            .await
+        }
         Command::Bench { what } => match what {
             BenchCommand::Memory { episodes, queries } => cmd_bench_memory(episodes, queries),
             BenchCommand::Voice {
                 turns,
                 stt_ms,
                 tts_ms,
+                audio,
                 human,
                 peer,
-            } => cmd_bench_voice(&workspace, &human, &peer, turns, stt_ms, tts_ms).await,
+            } => {
+                cmd_bench_voice(
+                    &workspace,
+                    &human,
+                    &peer,
+                    turns,
+                    stt_ms,
+                    tts_ms,
+                    audio.as_deref(),
+                )
+                .await
+            }
             BenchCommand::Life { humans, ticks } => cmd_bench_life(humans, ticks),
             BenchCommand::Eval { json } => cmd_eval(json).await,
         },
@@ -560,6 +624,7 @@ async fn cmd_bench_voice(
     turns: usize,
     stt_ms: u64,
     tts_ms: u64,
+    audio_path: Option<&std::path::Path>,
 ) -> Result<()> {
     if turns == 0 {
         bail!("turns must be positive");
@@ -590,9 +655,24 @@ async fn cmd_bench_voice(
     let stt_name = pipeline.transcriber_name().to_string();
     let tts_name = pipeline.synthesizer_name().to_string();
 
-    // 500 ms of voiced speech followed by 700 ms of silence to endpoint it.
-    let mut audio = sine_tone(220.0, 16_000, 500, 0.25);
-    audio.extend(std::iter::repeat_n(0.0, 16_000 * 700 / 1000));
+    // Real speech when provided, otherwise a synthetic tone long enough for
+    // the mock providers. Trailing silence lets the VAD endpoint it.
+    let audio_source = match audio_path {
+        Some(path) => {
+            let bytes =
+                std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+            let pcm = decode_wav(&bytes)
+                .with_context(|| format!("{} is not a mono 16-bit PCM WAV file", path.display()))?;
+            let pcm = resample(&pcm, INPUT_SAMPLE_RATE);
+            pcm.samples
+        }
+        None => sine_tone(220.0, INPUT_SAMPLE_RATE, 500, 0.25),
+    };
+    let mut audio = audio_source;
+    audio.extend(std::iter::repeat_n(
+        0.0,
+        INPUT_SAMPLE_RATE as usize * 800 / 1000,
+    ));
 
     let mut first_audio = Vec::with_capacity(turns);
     let mut totals = Vec::with_capacity(turns);
@@ -646,8 +726,16 @@ async fn cmd_bench_voice(
     let total_p50 = percentile(&mut totals, 0.50);
 
     println!(
-        "voice benchmark ({} turns, human {}, stt {}, tts {}, simulated stt {} ms / tts {} ms)",
-        turns, human_id, stt_name, tts_name, stt_ms, tts_ms
+        "voice benchmark ({} turns, human {}, input {}, stt {}, tts {}, simulated stt {} ms / tts {} ms)",
+        turns,
+        human_id,
+        audio_path
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "synthetic-tone".into()),
+        stt_name,
+        tts_name,
+        stt_ms,
+        tts_ms
     );
     println!(
         "  time to first audio: p50 {:.1} ms, p95 {:.1} ms, max {:.1} ms",
