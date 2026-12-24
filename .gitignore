@@ -1,0 +1,25 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Runtime data
+/personoid-data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Web tooling (the shipped console is dependency-free; this is for local experiments)
+node_modules/
+demo/**/node_modules/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.local

@@ -1,0 +1,7 @@
+# Default owner for everything in the repository.
+* @furymob-git
+
+# Structural decisions require explicit owner review.
+/docs/adr/ @furymob-git
+/Cargo.toml @furymob-git
+/.github/ @furymob-git

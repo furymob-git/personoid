@@ -1,0 +1,40 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: ["kind:bug", "status:needs-triage"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Include the smallest reproduction you can.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: v0.1.0 or commit hash
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and architecture
+      placeholder: Windows 11 x86_64, Ubuntu 24.04 x86_64
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Inference provider
+      options:
+        - mock
+        - local (llama-server, Ollama, LM Studio)
+        - online (OpenAI-compatible)
+        - not applicable
