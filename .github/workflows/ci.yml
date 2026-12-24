@@ -33,6 +33,23 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --all-targets
+      - name: Offline evaluation scenarios
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo run -q -p pn-cli -- bench eval
+
+  browser:
+    name: browser smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p pn-cli
+      - id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+      - run: node scripts/browser-smoke.mjs
+        env:
+          PERSONOID_BROWSER: ${{ steps.setup-chrome.outputs.chrome-path }}
 
   deny:
     name: licenses + advisories
