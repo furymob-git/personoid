@@ -23,16 +23,16 @@ repository = "https://github.com/furymob-git/personoid"
 authors = ["personoid contributors"]
 
 [workspace.dependencies]
-personoid-core = { path = "crates/personoid-core" }
-personoid-store = { path = "crates/personoid-store" }
-personoid-memory = { path = "crates/personoid-memory" }
-personoid-life = { path = "crates/personoid-life" }
-personoid-mind = { path = "crates/personoid-mind" }
-personoid-llm = { path = "crates/personoid-llm" }
-personoid-voice = { path = "crates/personoid-voice" }
-personoid-eval = { path = "crates/personoid-eval" }
-personoid = { path = "crates/personoid" }
-personoid-serve = { path = "crates/personoid-serve" }
+personoid-core = { path = "crates/personoid-core", version = "0.1.0" }
+personoid-store = { path = "crates/personoid-store", version = "0.1.0" }
+personoid-memory = { path = "crates/personoid-memory", version = "0.1.0" }
+personoid-life = { path = "crates/personoid-life", version = "0.1.0" }
+personoid-mind = { path = "crates/personoid-mind", version = "0.1.0" }
+personoid-llm = { path = "crates/personoid-llm", version = "0.1.0" }
+personoid-voice = { path = "crates/personoid-voice", version = "0.1.0" }
+personoid-eval = { path = "crates/personoid-eval", version = "0.1.0" }
+personoid = { path = "crates/personoid", version = "0.1.0" }
+personoid-serve = { path = "crates/personoid-serve", version = "0.1.0" }
 
 anyhow = "1"
 async-trait = "0.1"
