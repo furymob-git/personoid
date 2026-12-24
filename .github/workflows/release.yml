@@ -44,7 +44,7 @@ jobs:
           else
             tar -czf "$name.tar.gz" "$name"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: personoid-${{ matrix.target }}
           path: dist/personoid-${{ matrix.target }}.*
