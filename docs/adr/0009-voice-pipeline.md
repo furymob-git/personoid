@@ -28,11 +28,14 @@ speech models range from whisper.cpp and Piper to hosted APIs.
    soon as it is ready, so playback can begin before the whole reply exists.
    `VoicePipeline::respond` reports `tts_first_chunk_ms` and
    `time_to_first_audio_ms`.
-4. **Audio transport stays outside the crate.** Callers feed PCM chunks to
-   `UtteranceRecorder` and play returned WAV chunks; this keeps the pipeline
-   testable without hardware and usable from a CLI, WebSocket bridge or mobile
-   app. The server exposes a WAV-in/JSON-out endpoint for end-to-end use and
-   tests.
+4. **Audio transport is a thin `cpal` layer inside `personoid-voice`.** The
+   library exposes `Microphone` (downmix + linear resample to 16 kHz, 20 ms
+   frames) and `Speaker` (resample and queue WAV chunks, clear on barge-in)
+   while the pipeline itself stays hardware-agnostic and testable without
+   audio devices. The terminal client (`personoid voice`) runs the live loop;
+   the server also exposes a WAV-in/JSON-out endpoint for remote clients and
+   tests. Other transports (WebRTC, browser, phone bridge) can reuse the same
+   pipeline primitives.
 5. **Per-human voice comes from `identity.toml`** (`voice.voice_id`,
    `voice.speed`); the pipeline applies them to each TTS request.
 6. **Latency is measured, not assumed.** `personoid bench voice` runs complete

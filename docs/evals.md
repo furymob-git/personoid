@@ -76,7 +76,13 @@ peer_relationships: PASS
 personoid bench memory --episodes 20000 --queries 100
 personoid bench life --humans 1000 --ticks 720
 personoid bench voice --turns 20 --stt-ms 250 --tts-ms 120
+personoid bench voice --turns 20 --audio spoken-input.wav   # real endpoints
 ```
+
+The real-endpoint reference measurement on the AMD Vulkan setup (p50 542.8 ms
+over 20 turns with whisper.cpp base.en, Qwen2.5-1.5B-Instruct on RX 9060 XT
+and Piper) is documented in [`voice.md`](voice.md), along with the terminal
+microphone/speaker client and its `--probe` check.
 
 Reference output on the development machine (Windows, debug build):
 

@@ -36,11 +36,14 @@ exit test exists in CI or is written down here with its measurement.
 - **M6** per-peer relationship memory, sentiment and logs, covered by the
   `peer_relationships` eval scenario.
 - **M7** voice pipeline (`personoid-voice`): adaptive VAD + endpointing,
-  barge-in detection, barge-in-aware frame streaming, OpenAI-compatible STT/TTS
-  adapters with mocks, per-human voice, sentence-chunked TTS, WAV server
-  endpoint and `personoid bench voice`. Measured runtime overhead ~2 ms p50
-  and 401 ms p50 with simulated 250 ms STT + 120 ms first-chunk TTS. Real
-  whisper/LLM/TTS latency on AMD and NVIDIA reference setups remains spike B.
+  barge-in detection, OpenAI-compatible STT/TTS adapters with mocks,
+  per-human voice, sentence-chunked TTS, WAV server endpoint, real-time
+  `cpal` microphone/speaker transport (`personoid voice`, devices list/probe)
+  and `personoid bench voice --audio`. Measured on the AMD reference setup
+  (Ryzen 7 5800X3D, RX 9060 XT Vulkan, Qwen2.5-1.5B-Instruct Q4_K_M,
+  whisper.cpp base.en CPU, Piper CPU, real spoken input): **p50 542.8 ms**,
+  p95 562.1 ms, max 570.6 ms over 20 turns (repeat run p50 547.7 ms); budget
+  < 1 s passed. NVIDIA CUDA numbers remain open (no NVIDIA GPU on this machine).
 - **M8** 30-day memory and peer-relationship eval harness (`personoid bench
   eval`), automated life benchmark, browser smoke test, docs, release
   packaging and `v0.1.0` tag.
@@ -49,9 +52,10 @@ exit test exists in CI or is written down here with its measurement.
 
 - **A — memory lab**: covered by `personoid bench eval`
   (`memory_30_days` + `peer_relationships`) and `personoid bench memory`.
-- **B — voice latency**: run `personoid bench voice` against real streaming
-  whisper.cpp + LLM + TTS on an AMD GPU (ROCm/Vulkan) and an NVIDIA GPU (CUDA).
-  Go if p50 < 1 s local or with a fast hosted provider. Speech-to-text and
+- **B — voice latency**: AMD/Vulkan reference measured at p50 542.8 ms with
+  real endpoints (see [`voice.md`](voice.md)); the criterion p50 < 1 s passes
+  on that setup. Repeat the same `personoid bench voice --audio ...` command
+  on an NVIDIA CUDA setup and record the numbers. Speech-to-text and
   text-to-speech stay external services; VAD runs in-process (ONNX Silero can
   replace the energy VAD behind the `Vad` trait).
 - **C — 1 000 idle humans**: automated in `personoid bench life`; measured

@@ -36,8 +36,9 @@ same time. `personoid` contains no ML runtime.
                                        │ HTTP
                        llama-server · Ollama · cloud APIs
 
-   voice path: PCM frames → VAD/barge-in → STT → Human turn → chunked TTS
-               VAD is in-process (personoid-voice); STT/TTS are HTTP providers
+   voice path: mic frames → VAD/barge-in → STT → Human turn → chunked TTS
+               → speaker (cpal transport); VAD is in-process (personoid-voice);
+               STT/TTS are HTTP providers; console voice endpoint accepts WAV
 ```
 
 ## Crates
@@ -50,7 +51,7 @@ same time. `personoid` contains no ML runtime.
 | `personoid-life`   | Deterministic schedule, activities, energy, presence       |
 | `personoid-mind`   | Prompt assembly, reply pacing, `Llm` and `Embedder` traits |
 | `personoid-llm`    | OpenAI-compatible LLM + embeddings adapters, mock providers, config |
-| `personoid-voice`  | Streaming VAD/endpointing, barge-in, STT/TTS adapters, voice latency |
+| `personoid-voice`  | Streaming VAD/endpointing, barge-in, STT/TTS adapters, cpal mic/speaker transport, voice latency |
 | `personoid-eval`   | Offline 30-day memory and peer-relationship evaluation scenarios |
 | `personoid`        | Facade `Human`: turns, state, consolidation                |
 | `personoid-serve`  | HTTP + WebSocket API, voice endpoint, OpenAI facade, web assets |

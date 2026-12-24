@@ -20,8 +20,9 @@ beings:
   (any OpenAI-compatible endpoint). The runtime does no inference itself.
 - **Local-first** — all state lives in `humans/<id>/` as plain files and SQLite.
 - **Voice** — optional real-time pipeline: in-process VAD/endpointing and
-  barge-in, OpenAI-compatible streaming STT/TTS, per-human voice, latency
-  benchmark and a WAV HTTP endpoint.
+  barge-in, OpenAI-compatible streaming STT/TTS, per-human voice, `cpal`
+  microphone/speaker client (`personoid voice`), latency benchmark and a WAV
+  HTTP endpoint.
 - **Test console** — a dependency-free web UI in `demo/web/`, served by the
   single `personoid` binary, verified by a real-browser smoke test.
 - **Offline evals and benchmarks** — 30-day memory and peer-relationship
@@ -65,8 +66,11 @@ personoid chat lea --as alex                  # talk in the terminal
 personoid mem lea                             # inspect memory
 personoid consolidate lea                     # run decay + consolidation now
 personoid advance lea 2                       # simulate 2 days forward
+personoid voice --list-devices                # audio devices (mic/speaker)
+personoid voice --probe                       # verify capture + playback callbacks
+personoid voice lea --as alex                 # real-time mic/speaker conversation
 personoid bench memory [--episodes 20000]     # memory insert/recall benchmark
-personoid bench voice [--stt-ms 250]          # voice turn latency benchmark
+personoid bench voice [--audio input.wav]     # voice turn latency benchmark
 personoid bench life [--humans 1000]          # idle life-engine cost
 personoid bench eval [--json]                 # 30-day memory + relationship evals
 personoid serve [--port 4242]                 # API + web console + voice endpoint

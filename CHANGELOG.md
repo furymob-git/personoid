@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Real-time audio transport in `personoid-voice` (`cpal`): microphone capture
+  resampled to 16 kHz mono frames, speaker playback queue cleared on barge-in,
+  device enumeration/selection/probe.
+- `personoid voice <human>` terminal client with live VAD, streamed sentence
+  TTS, barge-in with onset replay, `--list-devices` and `--probe`.
+- `personoid bench voice --audio <wav>` for real spoken input; reference AMD
+  measurement (Vulkan RX 9060 XT + whisper.cpp base.en + Piper): p50 542.8 ms
+  (p95 562.1 ms).
+- `scripts/piper-openai-server.py` reference OpenAI-compatible Piper wrapper.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added
