@@ -18,6 +18,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Install ALSA headers (cpal on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -32,6 +34,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Install ALSA headers (cpal on Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: cargo test --workspace --all-targets
       - name: Offline evaluation scenarios
         if: matrix.os == 'ubuntu-latest'
@@ -44,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Install ALSA headers (cpal on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - run: cargo build -p pn-cli
       - id: setup-chrome
         uses: browser-actions/setup-chrome@v1
