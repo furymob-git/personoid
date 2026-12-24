@@ -9,8 +9,9 @@ permissions:
 
 jobs:
   build:
-    name: build (${{ matrix.target }})
+    name: package (${{ matrix.target }})
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
@@ -25,16 +26,43 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release -p pn-cli
-      - name: Archive binary
+      - name: Package archive
         shell: bash
         run: |
-          mkdir -p dist
+          set -euo pipefail
+          name="personoid-${{ matrix.target }}"
+          mkdir -p "dist/$name"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp target/release/personoid.exe dist/
+            cp target/release/personoid.exe "dist/$name/"
           else
-            cp target/release/personoid dist/
+            cp target/release/personoid "dist/$name/"
+          fi
+          cp README.md LICENSE "dist/$name/"
+          cd dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            powershell -NoProfile -Command "Compress-Archive -Path '$name/*' -DestinationPath '$name.zip'"
+          else
+            tar -czf "$name.tar.gz" "$name"
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: personoid-${{ matrix.target }}
-          path: dist/
+          path: dist/personoid-${{ matrix.target }}.*
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
